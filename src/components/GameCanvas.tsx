@@ -282,6 +282,23 @@ const GameCanvas: React.FC<GameCanvasProps> = ({ gameState, setGameState }) => {
         if (p.life > 0) nextParticles.push(p);
       });
 
+      // Spawn Magic Particles from Batteries
+      batteries.forEach(b => {
+        if (!b.isDestroyed && Math.random() < 0.05) {
+          nextParticles.push({
+            id: Math.random().toString(36).substr(2, 9),
+            x: b.x + (Math.random() - 0.5) * 40,
+            y: b.y - 10,
+            vx: (Math.random() - 0.5) * 0.5,
+            vy: -Math.random() * 1.5,
+            life: 0.8 + Math.random() * 0.5,
+            maxLife: 1.5,
+            color: b.position === 'middle' ? '#00d2ff' : '#00ff96',
+            size: Math.random() * 2 + 1
+          });
+        }
+      });
+
       // 4. Collision Detection (Explosion vs Enemy Missile)
       let finalMissiles: Missile[] = [];
       nextMissiles.forEach(m => {
@@ -524,20 +541,6 @@ const GameCanvas: React.FC<GameCanvasProps> = ({ gameState, setGameState }) => {
     }
     ctx.globalAlpha = 1.0;
 
-    // Draw Shield Effect
-    if (gameState.shieldHits > 0) {
-      ctx.strokeStyle = '#00d2ff';
-      ctx.lineWidth = 3;
-      ctx.setLineDash([10, 5]);
-      ctx.globalAlpha = 0.5 + Math.sin(Date.now() / 100) * 0.2;
-      ctx.beginPath();
-      ctx.moveTo(0, CANVAS_HEIGHT - 60);
-      ctx.lineTo(CANVAS_WIDTH, CANVAS_HEIGHT - 60);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.globalAlpha = 1.0;
-    }
-
     // Draw Ground
     ctx.fillStyle = '#050505';
     ctx.fillRect(0, CANVAS_HEIGHT - 40, CANVAS_WIDTH, 40);
@@ -613,8 +616,69 @@ const GameCanvas: React.FC<GameCanvasProps> = ({ gameState, setGameState }) => {
           ctx.arc(b.x, b.y, size * 0.75, 0, Math.PI, true);
           ctx.fill();
         } else {
+          // Magic/Energy Aura Effect
+          const time = Date.now() / 1000;
+          
+          // Rotating Magic Circles (Hexagons)
+          ctx.save();
+          ctx.translate(b.x, b.y - size/2);
+          ctx.rotate(time * (isMain ? 0.5 : -0.3));
+          
+          ctx.strokeStyle = isMain ? 'rgba(0, 210, 255, 0.4)' : 'rgba(0, 255, 150, 0.3)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          for (let i = 0; i < 6; i++) {
+            const angle = (i * Math.PI) / 3;
+            const r = size * 1.5 + Math.sin(time * 2) * 2;
+            const px = Math.cos(angle) * r;
+            const py = Math.sin(angle) * r;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.stroke();
+          
+          // Inner rotating runes/dots
+          for (let i = 0; i < 3; i++) {
+            const angle = (i * Math.PI * 2) / 3 + time * 2;
+            const r = size * 1.2;
+            ctx.fillStyle = isMain ? '#00d2ff' : '#00ff96';
+            ctx.beginPath();
+            ctx.arc(Math.cos(angle) * r, Math.sin(angle) * r, 2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+
+          // Magic Circle on Ground
+          ctx.save();
+          ctx.translate(b.x, b.y);
+          ctx.scale(1, 0.3); // Flatten for perspective
+          ctx.beginPath();
+          ctx.arc(0, 0, size * 2.5, 0, Math.PI * 2);
+          ctx.strokeStyle = isMain ? 'rgba(0, 210, 255, 0.2)' : 'rgba(0, 255, 150, 0.15)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          
+          // Inner dashed circle
+          ctx.setLineDash([5, 5]);
+          ctx.beginPath();
+          ctx.arc(0, 0, size * 2, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+
+          // Pulsing Glow Base
+          const pulse = Math.sin(time * 4) * 0.2 + 0.8;
+          const glow = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, size * 2);
+          glow.addColorStop(0, isMain ? `rgba(0, 210, 255, ${0.2 * pulse})` : `rgba(0, 255, 150, ${0.15 * pulse})`);
+          glow.addColorStop(1, 'transparent');
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, size * 2, 0, Math.PI * 2);
+          ctx.fill();
+
           ctx.fillStyle = '#0a1a2e';
-          ctx.strokeStyle = '#00d2ff';
+          ctx.strokeStyle = isMain ? '#00d2ff' : '#00ff96';
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.arc(b.x, b.y, size, Math.PI, 0);
@@ -622,7 +686,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({ gameState, setGameState }) => {
           ctx.stroke();
           
           // Turret
-          ctx.strokeStyle = '#00d2ff';
+          ctx.strokeStyle = isMain ? '#00d2ff' : '#00ff96';
           ctx.lineWidth = isMain ? 6 : 4;
           ctx.beginPath();
           ctx.moveTo(b.x, b.y - (size/2));
@@ -630,7 +694,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({ gameState, setGameState }) => {
           ctx.stroke();
           
           // Ammo count
-          ctx.fillStyle = '#00d2ff';
+          ctx.fillStyle = isMain ? '#00d2ff' : '#00ff96';
           ctx.font = `bold ${isMain ? 14 : 12}px "JetBrains Mono"`;
           ctx.textAlign = 'center';
           ctx.fillText(b.ammo.toString(), b.x, b.y + 15);
@@ -647,6 +711,55 @@ const GameCanvas: React.FC<GameCanvasProps> = ({ gameState, setGameState }) => {
         ctx.globalAlpha = 1.0;
       }
     });
+
+    // Draw Shield Effect (Harry Potter "Protego" Style)
+    if (gameState.shieldHits > 0) {
+      const time = Date.now() / 1000;
+      ctx.save();
+      
+      // Create a shimmering gradient
+      const shieldY = CANVAS_HEIGHT - 65;
+      const gradient = ctx.createLinearGradient(0, shieldY - 20, 0, shieldY + 5);
+      gradient.addColorStop(0, 'rgba(255, 255, 255, 0)');
+      gradient.addColorStop(0.5, 'rgba(135, 206, 250, 0.6)');
+      gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, shieldY - 20, CANVAS_WIDTH, 25);
+
+      // Draw shimmering ripples
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+      ctx.lineWidth = 1.5;
+      
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.globalAlpha = (0.3 + Math.sin(time * 2 + i) * 0.2) * (1 - i * 0.2);
+        const offset = Math.sin(time * 3 + i) * 5;
+        
+        ctx.moveTo(0, shieldY + offset);
+        for (let x = 0; x <= CANVAS_WIDTH; x += 20) {
+          const wave = Math.sin(x * 0.02 + time * 5 + i) * 3;
+          ctx.lineTo(x, shieldY + offset + wave);
+        }
+        ctx.stroke();
+      }
+
+      // Add "magical sparks" on the shield
+      for (let i = 0; i < 10; i++) {
+        const sparkX = (Math.sin(time + i * 123.45) * 0.5 + 0.5) * CANVAS_WIDTH;
+        const sparkY = shieldY + Math.cos(time * 2 + i) * 10;
+        const sparkSize = Math.random() * 2 + 1;
+        
+        ctx.fillStyle = '#fff';
+        ctx.globalAlpha = Math.random() * 0.8;
+        ctx.beginPath();
+        ctx.arc(sparkX, sparkY, sparkSize, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+      ctx.globalAlpha = 1.0;
+    }
 
     // Draw Missiles
     gameState.missiles.forEach(m => {
@@ -748,7 +861,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({ gameState, setGameState }) => {
       const colors = {
         speed: '#00ffff',
         firepower: '#ff00ff',
-        shield: '#00d2ff',
+        shield: '#87cefa',
         nuke: '#ffffff',
         ammo: '#ffff00',
         slow: '#00ff00'
@@ -777,7 +890,7 @@ const GameCanvas: React.FC<GameCanvasProps> = ({ gameState, setGameState }) => {
       const labels = {
         speed: 'SPD',
         firepower: 'PWR',
-        shield: 'SHD',
+        shield: 'PRO',
         nuke: 'NUK',
         ammo: 'AMMO',
         slow: 'SLO'
